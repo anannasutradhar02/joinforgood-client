@@ -5,14 +5,11 @@ import { useState } from "react";
 
 export default function Navbar() {
     const [isOpen, setIsOpen] = useState(false);
-
-    // Placeholder auth state; will connect to real auth & JWT later
     const user = null;
 
     return (
         <header className="sticky top-0 z-50 border-b border-emerald-100 bg-white/95 backdrop-blur">
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
-                {/* Brand Logo */}
                 <Link
                     href="/"
                     className="text-xl font-bold tracking-tight text-emerald-700"
@@ -20,7 +17,6 @@ export default function Navbar() {
                     JoinForGood
                 </Link>
 
-                {/* Desktop Navigation Links */}
                 <nav className="hidden items-center gap-6 text-sm font-medium text-slate-700 md:flex">
                     <Link href="/" className="transition hover:text-emerald-700">
                         Home
@@ -45,7 +41,6 @@ export default function Navbar() {
                     </Link>
                 </nav>
 
-                {/* Auth Button (Desktop) */}
                 <div className="hidden items-center gap-3 md:flex">
                     {user ? (
                         <button
@@ -64,7 +59,6 @@ export default function Navbar() {
                     )}
                 </div>
 
-                {/* Mobile Menu Toggle */}
                 <button
                     type="button"
                     onClick={() => setIsOpen(!isOpen)}
@@ -75,7 +69,6 @@ export default function Navbar() {
                 </button>
             </div>
 
-            {/* Mobile Dropdown Menu */}
             {isOpen && (
                 <div className="border-t border-slate-100 bg-white px-4 py-4 md:hidden">
                     <nav className="flex flex-col gap-3 text-sm font-medium text-slate-700">
