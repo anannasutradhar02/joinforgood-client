@@ -14,6 +14,7 @@ function EventDetailsContent() {
     const [joining, setJoining] = useState(false);
     const [joinMessage, setJoinMessage] = useState("");
     const [joinError, setJoinError] = useState("");
+    const [imgFailed, setImgFailed] = useState(false);
 
     useEffect(() => {
         if (!id) return;
@@ -23,6 +24,7 @@ function EventDetailsContent() {
         const fetchSingleEvent = async () => {
             setLoading(true);
             setError("");
+            setImgFailed(false);
 
             try {
                 const baseUrl =
@@ -99,7 +101,8 @@ function EventDetailsContent() {
         }
     };
 
-    const imageSrc = event?.thumbnail || event?.image || event?.imageUrl || "";
+    const rawImageSrc = event?.thumbnail || event?.image || event?.imageUrl || "";
+    const imageSrc = !imgFailed ? rawImageSrc : "";
 
     return (
         <div className="mx-auto max-w-4xl px-4 py-10 space-y-6">
@@ -124,12 +127,17 @@ function EventDetailsContent() {
                 </div>
             ) : (
                 <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 space-y-6">
-                    {imageSrc && (
+                    {imageSrc ? (
                         <img
                             src={imageSrc}
                             alt={event.title}
+                            onError={() => setImgFailed(true)}
                             className="h-64 w-full rounded-xl object-cover"
                         />
+                    ) : (
+                        <div className="flex h-52 w-full items-center justify-center rounded-xl bg-emerald-50 text-sm font-semibold text-emerald-700">
+                            {event.eventType || "Community Event"}
+                        </div>
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
