@@ -181,18 +181,41 @@ function EventsListContent() {
     }, [search, selectedType]);
 
     const upcomingEvents = useMemo(() => {
+        const term = search.trim().toLowerCase();
+
         return events
             .filter(isUpcomingEvent)
+            .filter((event) => {
+                const eventCategory = String(
+                    event?.eventType || event?.category || ""
+                ).trim();
+                const matchesType =
+                    selectedType === "All" ||
+                    eventCategory.toLowerCase() === selectedType.toLowerCase();
+
+                if (!matchesType) return false;
+                if (!term) return true;
+
+                const title = String(event?.title || "").toLowerCase();
+                const location = String(event?.location || "").toLowerCase();
+                const description = String(event?.description || "").toLowerCase();
+                return (
+                    title.includes(term) ||
+                    location.includes(term) ||
+                    description.includes(term)
+                );
+            })
             .sort(
                 (a, b) =>
                     (getEventTimestamp(a) ?? Number.MAX_SAFE_INTEGER) -
                     (getEventTimestamp(b) ?? Number.MAX_SAFE_INTEGER)
             );
-    }, [events]);
+    }, [events, search, selectedType]);
+
+    const hasActiveFilter = Boolean(search.trim()) || selectedType !== "All";
 
     return (
         <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
-            {/* Decorative Image + Gradient Banner */}
             <section className="relative overflow-hidden rounded-3xl border border-emerald-200/40 bg-slate-950 px-6 py-11 text-white shadow-xl sm:px-10">
                 <img
                     src={EVENTS_BANNER_IMAGE}
@@ -226,15 +249,28 @@ function EventsListContent() {
                 </div>
             </section>
 
-            {/* Decorative Search & Filter Bar */}
             <section className="space-y-4 rounded-2xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/40 p-4 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 sm:p-5">
-                <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search events by title..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search events by title, location, or keyword..."
+                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                    {hasActiveFilter && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSearch("");
+                                setSelectedType("All");
+                            }}
+                            className="shrink-0 rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                            Reset Filter
+                        </button>
+                    )}
+                </div>
 
                 <div className="flex flex-wrap gap-2">
                     {EVENT_TYPES.map((type) => {
@@ -245,8 +281,8 @@ function EventsListContent() {
                                 type="button"
                                 onClick={() => setSelectedType(type)}
                                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${active
-                                        ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
-                                        : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                                    ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
+                                    : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                                     }`}
                             >
                                 {type}

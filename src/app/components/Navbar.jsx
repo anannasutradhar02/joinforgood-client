@@ -103,14 +103,21 @@ export default function Navbar() {
     const displayName = user?.name || user?.email || "User";
     const initialLetter = (displayName[0] || "U").toUpperCase();
 
-    const navLinks = [
+    const baseNavLinks = [
         { href: "/", label: "Home" },
         { href: "/Events", label: "Upcoming Events" },
     ];
 
+    const authNavLinks = [
+        { href: "/joined-events", label: "Joined Events" },
+        { href: "/my-events", label: "My Events" },
+    ];
+
+    const navLinks = user ? [...baseNavLinks, ...authNavLinks] : baseNavLinks;
+
     const profileDropdownLinks = [
         { href: "/create-event", label: "Create Event" },
-        { href: "/my-events", label: "Manage Events" },
+        { href: "/my-events", label: "My Events" },
         { href: "/joined-events", label: "Joined Events" },
     ];
 
@@ -291,17 +298,15 @@ export default function Navbar() {
                             </Link>
                         ))}
 
-                        {user &&
-                            profileDropdownLinks.map((item) => (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    onClick={() => setMenuOpen(false)}
-                                    className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-slate-800"
-                                >
-                                    {item.label}
-                                </Link>
-                            ))}
+                        {user && (
+                            <Link
+                                href="/create-event"
+                                onClick={() => setMenuOpen(false)}
+                                className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-slate-800"
+                            >
+                                Create Event
+                            </Link>
+                        )}
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">

@@ -22,6 +22,28 @@ const EVENT_TYPES = [
     "Education",
 ];
 
+function getTodayDateString() {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60 * 1000;
+    return new Date(now.getTime() - offsetMs).toISOString().split("T")[0];
+}
+
+function getTomorrowDateString() {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const offsetMs = tomorrow.getTimezoneOffset() * 60 * 1000;
+    return new Date(tomorrow.getTime() - offsetMs).toISOString().split("T")[0];
+}
+
+function isValidHttpUrl(value) {
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
 function getEventImage(event) {
     const raw =
         event?.thumbnail ||
@@ -86,10 +108,10 @@ function MyEventCard({ event, onEdit, onDelete, deletingId }) {
     const isDeleting = deletingId === event?._id;
 
     return (
-        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg">
+        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
 
-            <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+            <div className="relative h-44 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <img
                     src={imgSrc}
                     alt={event?.title || "My event"}
@@ -102,25 +124,25 @@ function MyEventCard({ event, onEdit, onDelete, deletingId }) {
                 </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+            <div className="flex flex-1 flex-col justify-between space-y-4 p-5">
                 <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80">
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80 dark:text-emerald-300/90">
                         <span>{event?.eventDate || event?.date || "Upcoming"}</span>
-                        <span className="max-w-[140px] truncate text-slate-500">
+                        <span className="max-w-[140px] truncate text-slate-500 dark:text-slate-400">
                             {event?.location || "Local Area"}
                         </span>
                     </div>
 
-                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900">
+                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900 dark:text-white">
                         {event?.title}
                     </h2>
 
-                    <p className="line-clamp-2 text-sm text-slate-600">
+                    <p className="line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                         {event?.description || "No description provided."}
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2 border-t border-slate-100 pt-4">
+                <div className="flex items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                     <Link
                         href={`/Events/${event?._id}`}
                         className="flex-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-center text-xs font-bold text-white transition hover:from-emerald-700 hover:to-teal-700"
@@ -130,7 +152,7 @@ function MyEventCard({ event, onEdit, onDelete, deletingId }) {
                     <button
                         type="button"
                         onClick={() => onEdit(event)}
-                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-600 hover:text-white"
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-600 hover:text-white dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white"
                     >
                         Edit
                     </button>
@@ -138,7 +160,7 @@ function MyEventCard({ event, onEdit, onDelete, deletingId }) {
                         type="button"
                         disabled={isDeleting}
                         onClick={() => onDelete(event?._id)}
-                        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-60"
+                        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-600 dark:hover:text-white"
                     >
                         {isDeleting ? "..." : "Delete"}
                     </button>
@@ -166,13 +188,71 @@ function EditEventModal({ event, onClose, onSaved }) {
 
     if (!event) return null;
 
+    async function showValidationAlert(titleText, msg) {
+        setFormError(msg);
+        await Swal.fire({
+            icon: "error",
+            title: titleText,
+            text: msg,
+            confirmButtonColor: "#059669",
+        });
+    }
+
     async function handleUpdateSubmit(e) {
         e.preventDefault();
         setFormError("");
 
-        const today = new Date().toISOString().split("T")[0];
-        if (!eventDate || eventDate < today) {
-            setFormError("Event date must be today or a future date.");
+        const trimmedTitle = title.trim();
+        const trimmedLocation = location.trim();
+        const trimmedThumb = thumbnail.trim();
+        const trimmedDescription = description.trim();
+        const today = getTodayDateString();
+
+        if (!trimmedTitle || trimmedTitle.length < 3) {
+            await showValidationAlert(
+                "Invalid Title",
+                "Please enter an event title of at least 3 characters."
+            );
+            return;
+        }
+
+        if (!eventType) {
+            await showValidationAlert(
+                "Missing Event Type",
+                "Please select an event type."
+            );
+            return;
+        }
+
+        if (!eventDate || eventDate <= today) {
+            await showValidationAlert(
+                "Invalid Date",
+                "Event date must be in the future. Past or today's dates are not allowed."
+            );
+            return;
+        }
+
+        if (!trimmedLocation || trimmedLocation.length < 3) {
+            await showValidationAlert(
+                "Missing Location",
+                "Please enter a valid event location."
+            );
+            return;
+        }
+
+        if (!trimmedThumb || !isValidHttpUrl(trimmedThumb)) {
+            await showValidationAlert(
+                "Invalid Thumbnail URL",
+                "Please enter a valid http:// or https:// image URL."
+            );
+            return;
+        }
+
+        if (!trimmedDescription || trimmedDescription.length < 10) {
+            await showValidationAlert(
+                "Description Too Short",
+                "Please enter a description of at least 10 characters."
+            );
             return;
         }
 
@@ -183,15 +263,14 @@ function EditEventModal({ event, onClose, onSaved }) {
                 throw new Error("Authentication token missing. Please log in again.");
             }
 
-            const trimmedThumb = thumbnail.trim();
             const updatedPayload = {
-                title: title.trim(),
+                title: trimmedTitle,
                 eventType,
                 eventDate,
-                location: location.trim(),
+                location: trimmedLocation,
                 thumbnail: trimmedThumb,
                 imageUrl: trimmedThumb,
-                description: description.trim(),
+                description: trimmedDescription,
             };
 
             const res = await fetch(`${API_BASE_URL}/events/${event._id}`, {
@@ -213,7 +292,7 @@ function EditEventModal({ event, onClose, onSaved }) {
                 ...updatedPayload,
             });
 
-            Swal.fire({
+            await Swal.fire({
                 icon: "success",
                 title: "Updated!",
                 text: "Your event has been updated successfully.",
@@ -221,7 +300,14 @@ function EditEventModal({ event, onClose, onSaved }) {
                 showConfirmButton: false,
             });
         } catch (err) {
-            setFormError(err?.message || "Could not update the event.");
+            const msg = err?.message || "Could not update the event.";
+            setFormError(msg);
+            await Swal.fire({
+                icon: "error",
+                title: "Update Failed",
+                text: msg,
+                confirmButtonColor: "#059669",
+            });
         } finally {
             setSaving(false);
         }
@@ -229,20 +315,20 @@ function EditEventModal({ event, onClose, onSaved }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-emerald-100 bg-white p-6 shadow-2xl sm:p-7">
-                <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-emerald-100 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+                <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
                     <div>
-                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                             Update Event
                         </span>
-                        <h2 className="text-xl font-bold text-slate-900">
+                        <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                             Edit Your Event
                         </h2>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                         ✕
                     </button>
@@ -250,7 +336,7 @@ function EditEventModal({ event, onClose, onSaved }) {
 
                 <form onSubmit={handleUpdateSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                             Event Title *
                         </label>
                         <input
@@ -258,19 +344,19 @@ function EditEventModal({ event, onClose, onSaved }) {
                             required
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
-                            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                         />
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                 Event Type *
                             </label>
                             <select
                                 value={eventType}
                                 onChange={(e) => setEventType(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             >
                                 {EVENT_TYPES.map((type) => (
                                     <option key={type} value={type}>
@@ -281,22 +367,23 @@ function EditEventModal({ event, onClose, onSaved }) {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                                Event Date *
+                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                Event Date (Future Only) *
                             </label>
                             <input
                                 type="date"
                                 required
+                                min={getTomorrowDateString()}
                                 value={eventDate}
                                 onChange={(e) => setEventDate(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                 Location *
                             </label>
                             <input
@@ -304,12 +391,12 @@ function EditEventModal({ event, onClose, onSaved }) {
                                 required
                                 value={location}
                                 onChange={(e) => setLocation(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                                 Thumbnail URL *
                             </label>
                             <input
@@ -317,13 +404,13 @@ function EditEventModal({ event, onClose, onSaved }) {
                                 required
                                 value={thumbnail}
                                 onChange={(e) => setThumbnail(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                             Description *
                         </label>
                         <textarea
@@ -331,21 +418,21 @@ function EditEventModal({ event, onClose, onSaved }) {
                             required
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                         />
                     </div>
 
                     {formError && (
-                        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
                             {formError}
                         </div>
                     )}
 
-                    <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+                    <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                            className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                             Cancel
                         </button>
@@ -467,7 +554,7 @@ function MyEventsContent() {
 
             setEvents((prev) => prev.filter((item) => item._id !== eventId));
 
-            Swal.fire({
+            await Swal.fire({
                 icon: "success",
                 title: "Deleted!",
                 text: "Your event has been deleted.",
@@ -475,7 +562,7 @@ function MyEventsContent() {
                 showConfirmButton: false,
             });
         } catch (err) {
-            Swal.fire({
+            await Swal.fire({
                 icon: "error",
                 title: "Delete Failed",
                 text: err?.message || "Could not delete the event.",
@@ -514,19 +601,19 @@ function MyEventsContent() {
             </section>
 
             {loading ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600">
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                     Loading your events...
                 </div>
             ) : error ? (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
                     {error}
                 </div>
             ) : events.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center space-y-3">
-                    <p className="text-base font-bold text-slate-800">
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
+                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
                         You have not created any events yet
                     </p>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
                         Start a community initiative and your created events will appear here.
                     </p>
                     <Link
