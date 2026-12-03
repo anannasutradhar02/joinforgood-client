@@ -5,6 +5,61 @@ import { useEffect, useState } from "react";
 
 const EVENT_TYPES = ["All", "Cleanup", "Plantation", "Donation", "Awareness"];
 
+function EventCard({ event }) {
+    const [imgFailed, setImgFailed] = useState(false);
+    const imageSrc = !imgFailed
+        ? event.thumbnail || event.image || event.imageUrl || ""
+        : "";
+
+    return (
+        <article className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-emerald-200">
+            <div>
+                {imageSrc ? (
+                    <img
+                        src={imageSrc}
+                        alt={event.title}
+                        onError={() => setImgFailed(true)}
+                        className="h-44 w-full object-cover"
+                    />
+                ) : (
+                    <div className="flex h-44 w-full items-center justify-center bg-emerald-50 text-xs font-semibold text-emerald-700">
+                        {event.eventType || "Community Event"}
+                    </div>
+                )}
+
+                <div className="p-5 space-y-3">
+                    <div className="flex items-center justify-between text-xs font-medium">
+                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-700">
+                            {event.eventType || "General"}
+                        </span>
+                        <span className="text-slate-500">{event.eventDate}</span>
+                    </div>
+
+                    <h2 className="text-lg font-semibold text-slate-900">
+                        {event.title}
+                    </h2>
+
+                    <p className="line-clamp-3 text-sm leading-relaxed text-slate-600">
+                        {event.description}
+                    </p>
+                </div>
+            </div>
+
+            <div className="mx-5 mt-2 flex items-center justify-between border-t border-slate-100 py-4 text-xs">
+                <span className="text-slate-500">
+                    {event.location || "Location TBA"}
+                </span>
+                <Link
+                    href={`/Events/${event._id}`}
+                    className="font-semibold text-emerald-700 hover:underline"
+                >
+                    View Details →
+                </Link>
+            </div>
+        </article>
+    );
+}
+
 export default function UpcomingEventsPage() {
     const [events, setEvents] = useState([]);
     const [search, setSearch] = useState("");
@@ -53,7 +108,6 @@ export default function UpcomingEventsPage() {
 
     return (
         <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
-            {/* Header */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900">
@@ -73,7 +127,6 @@ export default function UpcomingEventsPage() {
                 </Link>
             </div>
 
-            {/* Search & Filter Box */}
             <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
                 <div className="md:col-span-2">
                     <label
@@ -114,7 +167,6 @@ export default function UpcomingEventsPage() {
                 </div>
             </div>
 
-            {/* Content States */}
             {loading ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
                     Loading upcoming events...
@@ -139,39 +191,7 @@ export default function UpcomingEventsPage() {
             ) : (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     {events.map((event) => (
-                        <article
-                            key={event._id}
-                            className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200"
-                        >
-                            <div className="space-y-3">
-                                <div className="flex items-center justify-between text-xs font-medium">
-                                    <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                                        {event.eventType || "General"}
-                                    </span>
-                                    <span className="text-slate-500">{event.eventDate}</span>
-                                </div>
-
-                                <h2 className="text-lg font-semibold text-slate-900">
-                                    {event.title}
-                                </h2>
-
-                                <p className="line-clamp-3 text-sm leading-relaxed text-slate-600">
-                                    {event.description}
-                                </p>
-                            </div>
-
-                            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
-                                <span className="text-slate-500">
-                                    {event.location || "Location TBA"}
-                                </span>
-                                <Link
-                                    href={`/events/${event._id}`}
-                                    className="font-semibold text-emerald-700 hover:underline"
-                                >
-                                    View Details →
-                                </Link>
-                            </div>
-                        </article>
+                        <EventCard key={event._id} event={event} />
                     ))}
                 </div>
             )}
