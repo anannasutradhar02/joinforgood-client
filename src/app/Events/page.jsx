@@ -1,191 +1,232 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
-const EVENT_TYPES = ["All", "Cleanup", "Plantation", "Donation", "Awareness"];
+const API_BASE_URL =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+const EVENTS_BANNER_IMAGE =
+    "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1600&q=80";
+
+const FALLBACK_IMAGE =
+    "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1200&q=80";
+
+const EVENT_TYPES = [
+    "All",
+    "Cleanup",
+    "Plantation",
+    "Donation",
+    "Blood Drive",
+    "Awareness",
+    "Education",
+];
+
+function getEventImage(event) {
+    const raw =
+        event?.thumbnail ||
+        event?.imageUrl ||
+        event?.image ||
+        event?.photo ||
+        event?.photoUrl ||
+        event?.banner ||
+        "";
+    const cleaned = typeof raw === "string" ? raw.trim() : "";
+    return cleaned || FALLBACK_IMAGE;
+}
 
 function EventCard({ event }) {
-    const [imgFailed, setImgFailed] = useState(false);
-    const imageSrc = !imgFailed
-        ? event.thumbnail || event.image || event.imageUrl || ""
-        : "";
+    const [imgSrc, setImgSrc] = useState(() => getEventImage(event));
 
     return (
-        <article className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-emerald-200">
-            <div>
-                {imageSrc ? (
-                    <img
-                        src={imageSrc}
-                        alt={event.title}
-                        onError={() => setImgFailed(true)}
-                        className="h-44 w-full object-cover"
-                    />
-                ) : (
-                    <div className="flex h-44 w-full items-center justify-center bg-emerald-50 text-xs font-semibold text-emerald-700">
-                        {event.eventType || "Community Event"}
-                    </div>
-                )}
+        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1.5 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/10">
+            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
 
-                <div className="p-5 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-medium">
-                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                            {event.eventType || "General"}
-                        </span>
-                        <span className="text-slate-500">{event.eventDate}</span>
-                    </div>
-
-                    <h2 className="text-lg font-semibold text-slate-900">
-                        {event.title}
-                    </h2>
-
-                    <p className="line-clamp-3 text-sm leading-relaxed text-slate-600">
-                        {event.description}
-                    </p>
-                </div>
+            <div className="relative h-48 w-full overflow-hidden bg-slate-100">
+                <img
+                    src={imgSrc}
+                    alt={event?.title || "Community event"}
+                    onError={() => setImgSrc(FALLBACK_IMAGE)}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-900/15 to-transparent" />
+                <span className="absolute left-3.5 top-3.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-bold text-white shadow-md">
+                    {event?.eventType || event?.category || "Community"}
+                </span>
             </div>
 
-            <div className="mx-5 mt-2 flex items-center justify-between border-t border-slate-100 py-4 text-xs">
-                <span className="text-slate-500">
-                    {event.location || "Location TBA"}
-                </span>
-                <Link
-                    href={`/Events/${event._id}`}
-                    className="font-semibold text-emerald-700 hover:underline"
-                >
-                    View Details →
-                </Link>
+            <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80">
+                        <span>{event?.eventDate || event?.date || "Upcoming"}</span>
+                        <span className="max-w-[140px] truncate text-slate-500">
+                            {event?.location || "Local Area"}
+                        </span>
+                    </div>
+
+                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900 transition group-hover:text-emerald-700">
+                        {event?.title}
+                    </h2>
+
+                    <p className="line-clamp-2 text-sm leading-relaxed text-slate-600">
+                        {event?.description ||
+                            "Join this community initiative and make an impact."}
+                    </p>
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                    <Link
+                        href={`/Events/${event?._id}`}
+                        className="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:from-emerald-700 hover:to-cyan-700"
+                    >
+                        View Details & Join →
+                    </Link>
+                </div>
             </div>
         </article>
     );
 }
 
-export default function UpcomingEventsPage() {
+function EventsListContent() {
+    const searchParams = useSearchParams();
+    const initialType = searchParams.get("type") || "All";
+
     const [events, setEvents] = useState([]);
     const [search, setSearch] = useState("");
-    const [selectedType, setSelectedType] = useState("All");
+    const [selectedType, setSelectedType] = useState(
+        EVENT_TYPES.includes(initialType) ? initialType : "All"
+    );
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     useEffect(() => {
-        const fetchEvents = async () => {
+        let active = true;
+
+        async function loadEvents() {
             setLoading(true);
             setError("");
 
             try {
-                const baseUrl =
-                    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
                 const params = new URLSearchParams();
-
-                if (search.trim()) {
-                    params.set("search", search.trim());
-                }
+                if (search.trim()) params.set("search", search.trim());
                 if (selectedType && selectedType !== "All") {
                     params.set("type", selectedType);
                 }
 
-                const queryString = params.toString();
-                const url = queryString
-                    ? `${baseUrl}/events?${queryString}`
-                    : `${baseUrl}/events`;
+                const queryStr = params.toString();
+                const url = `${API_BASE_URL}/events${queryStr ? `?${queryStr}` : ""}`;
 
                 const res = await fetch(url);
+                const data = await res.json().catch(() => ({}));
+
                 if (!res.ok) {
-                    throw new Error("Failed to load upcoming events from server.");
+                    throw new Error(data?.message || "Failed to load events.");
                 }
 
-                const data = await res.json();
-                setEvents(Array.isArray(data) ? data : []);
-            } catch (err) {
-                setError(err.message || "Something went wrong while fetching events.");
-            } finally {
-                setLoading(false);
-            }
-        };
+                const list = Array.isArray(data)
+                    ? data
+                    : Array.isArray(data?.events)
+                        ? data.events
+                        : [];
 
-        fetchEvents();
+                if (active) setEvents(list);
+            } catch (err) {
+                if (active) {
+                    setError(err?.message || "Unable to fetch events.");
+                }
+            } finally {
+                if (active) setLoading(false);
+            }
+        }
+
+        loadEvents();
+        return () => {
+            active = false;
+        };
     }, [search, selectedType]);
 
     return (
-        <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-                        Upcoming Events
-                    </h1>
-                    <p className="mt-1 text-sm text-slate-600">
-                        Discover upcoming community drives and filter by title or event
-                        type.
-                    </p>
+        <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
+            {/* Decorative Image + Gradient Banner */}
+            <section className="relative overflow-hidden rounded-3xl border border-emerald-200/40 bg-slate-950 px-6 py-11 text-white shadow-xl sm:px-10">
+                <img
+                    src={EVENTS_BANNER_IMAGE}
+                    alt="Group of community volunteers smiling together"
+                    className="absolute inset-0 h-full w-full object-cover object-center opacity-40"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/95 via-teal-900/85 to-cyan-950/80" />
+
+                <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
+                    <div className="max-w-xl space-y-2.5">
+                        <span className="inline-block rounded-full border border-emerald-300/35 bg-white/10 px-3.5 py-1 text-xs font-semibold text-emerald-200 backdrop-blur-xs">
+                            Upcoming Drives
+                        </span>
+                        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                            Upcoming{" "}
+                            <span className="bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
+                                Community Events
+                            </span>
+                        </h1>
+                        <p className="text-sm text-emerald-100/90 sm:text-base">
+                            Find local initiatives, check schedules, and join hands with
+                            volunteers near you.
+                        </p>
+                    </div>
+                    <Link
+                        href="/create-event"
+                        className="inline-flex w-fit items-center rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg transition hover:brightness-105"
+                    >
+                        + Create Event
+                    </Link>
                 </div>
+            </section>
 
-                <Link
-                    href="/create-event"
-                    className="inline-flex w-fit items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
-                >
-                    + Create Event
-                </Link>
-            </div>
+            {/* Decorative Search & Filter Bar */}
+            <section className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/40 p-4 shadow-sm sm:p-5 space-y-4">
+                <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search events by title..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                />
 
-            <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
-                <div className="md:col-span-2">
-                    <label
-                        htmlFor="search-events"
-                        className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
-                    >
-                        Search Event Title
-                    </label>
-                    <input
-                        id="search-events"
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search by title (e.g., cleanup, plantation)..."
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-600"
-                    />
-                </div>
-
-                <div>
-                    <label
-                        htmlFor="filter-type"
-                        className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
-                    >
-                        Category
-                    </label>
-                    <select
-                        id="filter-type"
-                        value={selectedType}
-                        onChange={(e) => setSelectedType(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-600"
-                    >
-                        {EVENT_TYPES.map((type) => (
-                            <option key={type} value={type}>
+                <div className="flex flex-wrap gap-2">
+                    {EVENT_TYPES.map((type) => {
+                        const active = selectedType === type;
+                        return (
+                            <button
+                                key={type}
+                                type="button"
+                                onClick={() => setSelectedType(type)}
+                                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${active
+                                        ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
+                                        : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                                    }`}
+                            >
                                 {type}
-                            </option>
-                        ))}
-                    </select>
+                            </button>
+                        );
+                    })}
                 </div>
-            </div>
+            </section>
 
             {loading ? (
-                <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600">
                     Loading upcoming events...
                 </div>
             ) : error ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-                    {error} Make sure your Express server is running on{" "}
-                    <span className="font-semibold">
-                        {process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}
-                    </span>
-                    .
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
+                    {error}
                 </div>
             ) : events.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-2">
-                    <p className="text-base font-semibold text-slate-800">
-                        No upcoming events found
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center space-y-2">
+                    <p className="text-base font-bold text-slate-800">
+                        No matching events found
                     </p>
                     <p className="text-sm text-slate-500">
-                        Try another search keyword, change the category, or add a new event.
+                        Try clearing your search or selecting another category.
                     </p>
                 </div>
             ) : (
@@ -196,5 +237,19 @@ export default function UpcomingEventsPage() {
                 </div>
             )}
         </div>
+    );
+}
+
+export default function EventsPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-600">
+                    Loading events...
+                </div>
+            }
+        >
+            <EventsListContent />
+        </Suspense>
     );
 }

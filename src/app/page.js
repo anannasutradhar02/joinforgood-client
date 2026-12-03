@@ -1,161 +1,467 @@
-import Link from "next/link";
+"use client";
 
-const featuredEvents = [
-  {
-    id: "1",
-    title: "Hatirjheel Lakeside Cleanup Drive",
-    eventType: "Cleanup",
-    eventDate: "2026-12-12",
-    location: "Hatirjheel, Dhaka",
-    description:
-      "Join volunteers for a morning plastic waste collection and shoreline cleaning initiative.",
-  },
-  {
-    id: "2",
-    title: "Urban Tree Plantation Morning",
-    eventType: "Plantation",
-    eventDate: "2026-12-18",
-    location: "Dhanmondi Lake Park, Dhaka",
-    description:
-      "Help plant native saplings and care for green spaces across the neighborhood.",
-  },
-  {
-    id: "3",
-    title: "Winter Warmth Blanket & Food Drive",
-    eventType: "Donation",
-    eventDate: "2026-12-22",
-    location: "Mirpur, Dhaka",
-    description:
-      "Pack and distribute winter essentials and warm meals to families in need.",
-  },
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+const API_BASE_URL =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+const HERO_IMAGE =
+    "https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1600&q=80";
+
+const SPOTLIGHT_IMAGE =
+    "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1400&q=80";
+
+const BANNER_IMAGE =
+    "https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=1600&q=80";
+
+const FALLBACK_IMAGE =
+    "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1200&q=80";
+
+const STATS = [
+    { label: "Active Volunteers", value: "2.4K+" },
+    { label: "Community Drives", value: "180+" },
+    { label: "Trees & Cleanups", value: "15K+" },
+    { label: "Local Cities", value: "24" },
 ];
 
-export default function HomePage() {
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-10 space-y-16">
-      {/* Hero Section */}
-      <section className="rounded-2xl border border-emerald-100 bg-white px-6 py-12 shadow-sm md:px-12">
-        <div className="max-w-2xl space-y-5">
-          <span className="inline-block rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700">
-            Community Action Platform
-          </span>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl md:text-5xl">
-            Turn local care into real community impact.
-          </h1>
-          <p className="text-base leading-relaxed text-slate-600">
-            Find upcoming cleanup drives, tree plantations, and donation
-            initiatives near you—or organize your own event and bring volunteers
-            together.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link
-              href="/events"
-              className="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
-            >
-              Explore Events
-            </Link>
-            <Link
-              href="/create-event"
-              className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Host an Event
-            </Link>
-          </div>
-        </div>
-      </section>
+const HIGHLIGHTS = [
+    {
+        step: "01",
+        title: "Discover Local Drives",
+        description:
+            "Explore upcoming cleanup, tree plantation, blood drive, and awareness events near your area.",
+        accent: "from-emerald-500 to-teal-500",
+        badge: "Local First",
+    },
+    {
+        step: "02",
+        title: "Join with One Click",
+        description:
+            "Sign in effortlessly and reserve your volunteer spot for any drive you care about.",
+        accent: "from-teal-500 to-cyan-500",
+        badge: "Instant RSVP",
+    },
+    {
+        step: "03",
+        title: "Organize & Lead",
+        description:
+            "Launch your own community initiative and rally neighbors toward measurable impact.",
+        accent: "from-cyan-500 to-emerald-600",
+        badge: "Community Led",
+    },
+];
 
-      {/* Featured Events Preview */}
-      <section className="space-y-6">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Upcoming Highlights
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Sample community activities—live data from your API will wire up
-              next.
-            </p>
-          </div>
-          <Link
-            href="/events"
-            className="text-sm font-semibold text-emerald-700 hover:underline"
-          >
-            View all →
-          </Link>
-        </div>
+const CATEGORIES = [
+    "Cleanup",
+    "Plantation",
+    "Donation",
+    "Blood Drive",
+    "Awareness",
+    "Education",
+];
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featuredEvents.map((event) => (
-            <article
-              key={event.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                    {event.eventType}
-                  </span>
-                  <span className="text-slate-500">{event.eventDate}</span>
+function getEventImage(event) {
+    const raw =
+        event?.thumbnail ||
+        event?.imageUrl ||
+        event?.image ||
+        event?.photo ||
+        event?.photoUrl ||
+        event?.banner ||
+        "";
+    const cleaned = typeof raw === "string" ? raw.trim() : "";
+    return cleaned || FALLBACK_IMAGE;
+}
+
+function HomeEventCard({ event }) {
+    const [imgSrc, setImgSrc] = useState(() => getEventImage(event));
+
+    return (
+        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1.5 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/10">
+            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+
+            <div className="relative h-48 w-full overflow-hidden bg-slate-100">
+                <img
+                    src={imgSrc}
+                    alt={event?.title || "Community event"}
+                    onError={() => setImgSrc(FALLBACK_IMAGE)}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-900/15 to-transparent" />
+                <span className="absolute left-3.5 top-3.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-bold text-white shadow-md">
+                    {event?.eventType || event?.category || "Community"}
+                </span>
+            </div>
+
+            <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80">
+                        <span>{event?.eventDate || event?.date || "Upcoming"}</span>
+                        <span className="max-w-[140px] truncate text-slate-500">
+                            {event?.location || "Local Area"}
+                        </span>
+                    </div>
+
+                    <h3 className="line-clamp-1 text-lg font-bold text-slate-900 transition group-hover:text-emerald-700">
+                        {event?.title}
+                    </h3>
+
+                    <p className="line-clamp-2 text-sm leading-relaxed text-slate-600">
+                        {event?.description ||
+                            "Join this community initiative and make an impact."}
+                    </p>
                 </div>
-                <h3 className="text-lg font-semibold text-slate-900">
-                  {event.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-slate-600">
-                  {event.description}
-                </p>
-              </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
-                <span>{event.location}</span>
-                <Link
-                  href="/events"
-                  className="font-semibold text-emerald-700 hover:underline"
-                >
-                  Details →
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+                <div className="border-t border-slate-100 pt-4">
+                    <Link
+                        href={`/Events/${event?._id}`}
+                        className="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:from-emerald-700 hover:to-cyan-700"
+                    >
+                        View Details & Join →
+                    </Link>
+                </div>
+            </div>
+        </article>
+    );
+}
 
-      {/* How It Works */}
-      <section className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-3 md:p-8">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-            01. Discover
-          </p>
-          <h3 className="mt-1 text-base font-semibold text-slate-900">
-            Browse local drives
-          </h3>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Filter events by category or date to find activities that match your
-            schedule.
-          </p>
+export default function HomePage() {
+    const [upcomingEvents, setUpcomingEvents] = useState([]);
+    const [loadingEvents, setLoadingEvents] = useState(true);
+
+    useEffect(() => {
+        let active = true;
+
+        async function loadUpcoming() {
+            setLoadingEvents(true);
+            try {
+                const res = await fetch(`${API_BASE_URL}/events?limit=6`);
+                const data = await res.json().catch(() => []);
+                const list = Array.isArray(data)
+                    ? data
+                    : Array.isArray(data?.events)
+                    ? data.events
+                    : [];
+
+                if (active) {
+                    setUpcomingEvents(list.slice(0, 6));
+                }
+            } catch {
+                if (active) {
+                    setUpcomingEvents([]);
+                }
+            } finally {
+                if (active) {
+                    setLoadingEvents(false);
+                }
+            }
+        }
+
+        loadUpcoming();
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    return (
+        <div className="relative overflow-x-clip">
+            <div className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[42rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-emerald-300/20 via-teal-300/20 to-cyan-300/20 blur-3xl" />
+
+            <div className="relative mx-auto max-w-6xl space-y-16 px-4 py-10">
+                {/* Hero Section */}
+                <section className="relative min-h-[430px] overflow-hidden rounded-3xl border border-emerald-200/40 bg-slate-950 text-white shadow-2xl shadow-emerald-950/15">
+                    <img
+                        src={HERO_IMAGE}
+                        alt="Volunteers working together in the community"
+                        className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-br from-emerald-950/90 via-teal-900/80 to-cyan-950/85" />
+                    <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-emerald-400/25 blur-3xl" />
+                    <div className="pointer-events-none absolute -bottom-24 left-12 h-72 w-72 rounded-full bg-cyan-400/25 blur-3xl" />
+
+                    <div className="relative z-10 flex min-h-[430px] flex-col justify-between p-6 sm:p-12">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-emerald-200 backdrop-blur-md">
+                                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                                Community Action Platform
+                            </span>
+                            <span className="rounded-full border border-white/15 bg-black/25 px-3.5 py-1 text-xs font-medium text-teal-100 backdrop-blur-xs">
+                                Local Drives • Real Impact
+                            </span>
+                        </div>
+
+                        <div className="my-8 max-w-2xl space-y-5">
+                            <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">
+                                Turn everyday goodwill into{" "}
+                                <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
+                                    real community impact.
+                                </span>
+                            </h1>
+
+                            <p className="text-base leading-relaxed text-emerald-50/90 sm:text-lg">
+                                JoinForGood connects passionate volunteers and local
+                                organizers to run meaningful social drives—from neighborhood
+                                cleanups to tree plantations and community support.
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                                <Link
+                                    href="/Events"
+                                    className="rounded-xl bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-950/40 transition hover:scale-[1.02]"
+                                >
+                                    Explore Upcoming Events
+                                </Link>
+                                <Link
+                                    href="/create-event"
+                                    className="rounded-xl border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
+                                >
+                                    Create an Event
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 border-t border-white/15 pt-5 sm:grid-cols-4">
+                            {STATS.map((stat) => (
+                                <div
+                                    key={stat.label}
+                                    className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-xs"
+                                >
+                                    <p className="bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-lg font-extrabold text-transparent sm:text-xl">
+                                        {stat.value}
+                                    </p>
+                                    <p className="text-xs font-medium text-emerald-100/80">
+                                        {stat.label}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                {/* Social Work Split Card: Text on Left, Image on Right */}
+                <section className="overflow-hidden rounded-3xl border border-emerald-200/70 bg-white shadow-lg shadow-emerald-950/5">
+                    <div className="grid items-stretch md:grid-cols-2">
+                        <div className="flex flex-col justify-center space-y-5 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/60 p-6 sm:p-10">
+                            <span className="inline-flex w-fit items-center rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1 text-xs font-bold text-white shadow-xs">
+                                Grassroots Social Work
+                            </span>
+
+                            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                                Standing beside neighbors when{" "}
+                                <span className="bg-gradient-to-r from-emerald-700 to-teal-700 bg-clip-text text-transparent">
+                                    support matters most.
+                                </span>
+                            </h2>
+
+                            <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
+                                From winter clothing distribution and clean water drives to
+                                youth learning circles and street cleanups, small coordinated
+                                efforts bring dignity and hope to local families.
+                            </p>
+
+                            <ul className="space-y-2.5 text-sm font-medium text-slate-700">
+                                <li className="flex items-center gap-2.5">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500" />
+                                    Direct neighborhood relief & food/warmth drives
+                                </li>
+                                <li className="flex items-center gap-2.5">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-teal-500 to-cyan-500" />
+                                    Eco-friendly tree planting & public space care
+                                </li>
+                                <li className="flex items-center gap-2.5">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-cyan-500 to-emerald-600" />
+                                    Transparent community schedules & volunteer signups
+                                </li>
+                            </ul>
+
+                            <div className="pt-2">
+                                <Link
+                                    href="/Events"
+                                    className="inline-flex items-center rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:from-emerald-700 hover:to-cyan-700"
+                                >
+                                    Join a Local Drive →
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div className="relative min-h-[280px] overflow-hidden bg-slate-900 md:min-h-[380px]">
+                            <img
+                                src={SPOTLIGHT_IMAGE}
+                                alt="Social work volunteers supporting community members"
+                                className="h-full w-full object-cover object-center transition duration-500 hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-emerald-950/15" />
+                            <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/20 bg-slate-950/65 px-4 py-3 text-white backdrop-blur-md">
+                                <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                                    Community Spirit
+                                </p>
+                                <p className="mt-0.5 text-sm font-semibold">
+                                    Shared hands, cleaner streets, stronger neighborhoods.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                {/* 6 Upcoming Events Section */}
+                <section className="space-y-6">
+                    <div className="flex flex-col justify-between gap-2 rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50/70 via-white to-cyan-50/70 px-5 py-4 sm:flex-row sm:items-end">
+                        <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+                                Featured Drives
+                            </span>
+                            <h2 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+                                Upcoming Community Events
+                            </h2>
+                        </div>
+                        <Link
+                            href="/Events"
+                            className="rounded-lg bg-emerald-600/10 px-3.5 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-600 hover:text-white"
+                        >
+                            View all events →
+                        </Link>
+                    </div>
+
+                    {loadingEvents ? (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
+                            Loading upcoming events...
+                        </div>
+                    ) : upcomingEvents.length === 0 ? (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-3">
+                            <p className="text-base font-bold text-slate-800">
+                                No upcoming events available right now
+                            </p>
+                            <Link
+                                href="/create-event"
+                                className="inline-flex rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-bold text-white"
+                            >
+                                + Create First Event
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                            {upcomingEvents.map((event) => (
+                                <HomeEventCard key={event._id} event={event} />
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                {/* Workflow Section */}
+                <section className="space-y-6">
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                        <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-teal-600">
+                                Simple Process
+                            </span>
+                            <h2 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+                                How JoinForGood Works
+                            </h2>
+                        </div>
+                        <p className="text-sm text-slate-600">
+                            Built for fast discovery, participation, and event creation.
+                        </p>
+                    </div>
+
+                    <div className="grid gap-6 md:grid-cols-3">
+                        {HIGHLIGHTS.map((item) => (
+                            <div
+                                key={item.step}
+                                className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <div
+                                        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-xs font-extrabold text-white shadow-sm`}
+                                    >
+                                        {item.step}
+                                    </div>
+                                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+                                        {item.badge}
+                                    </span>
+                                </div>
+                                <h3 className="mt-4 text-lg font-bold text-slate-900 group-hover:text-emerald-700">
+                                    {item.title}
+                                </h3>
+                                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                                    {item.description}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+                {/* Categories Section */}
+                <section className="rounded-3xl border border-emerald-200/70 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-cyan-50 p-6 sm:p-8 space-y-5 shadow-xs">
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                        <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                                Explore By Cause
+                            </span>
+                            <h2 className="mt-0.5 text-xl font-bold text-slate-900 sm:text-2xl">
+                                Popular Event Categories
+                            </h2>
+                        </div>
+                        <Link
+                            href="/Events"
+                            className="text-sm font-bold text-emerald-700 hover:underline"
+                        >
+                            View all events →
+                        </Link>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2.5">
+                        {CATEGORIES.map((category) => (
+                            <Link
+                                key={category}
+                                href={`/Events?type=${encodeURIComponent(category)}`}
+                                className="rounded-xl border border-emerald-200/80 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-2xs transition hover:-translate-y-0.5 hover:border-emerald-500 hover:bg-gradient-to-r hover:from-emerald-600 hover:to-teal-600 hover:text-white"
+                            >
+                                {category}
+                            </Link>
+                        ))}
+                    </div>
+                </section>
+
+                {/* Banner Section */}
+                <section className="relative overflow-hidden rounded-3xl border border-emerald-300/30 bg-slate-950 px-6 py-12 text-white shadow-xl sm:px-10">
+                    <img
+                        src={BANNER_IMAGE}
+                        alt="Community volunteers preparing donation boxes"
+                        className="absolute inset-0 h-full w-full object-cover object-center opacity-35"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-emerald-950/85 to-teal-900/85" />
+
+                    <div className="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+                        <div className="max-w-xl space-y-2">
+                            <span className="inline-block rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-bold text-emerald-300">
+                                Lead a Movement
+                            </span>
+                            <h2 className="text-2xl font-extrabold sm:text-3xl">
+                                Have a community initiative in mind?
+                            </h2>
+                            <p className="text-sm leading-relaxed text-emerald-100/90 sm:text-base">
+                                Publish your event in minutes, set a schedule, and invite
+                                dedicated volunteers from your neighborhood to join.
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-3">
+                            <Link
+                                href="/create-event"
+                                className="rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 shadow-md transition hover:brightness-105"
+                            >
+                                Start an Event
+                            </Link>
+                            <Link
+                                href="/register"
+                                className="rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-xs transition hover:bg-white/20"
+                            >
+                                Join as Volunteer
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+            </div>
         </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-            02. Join or Host
-          </p>
-          <h3 className="mt-1 text-base font-semibold text-slate-900">
-            Sign up in one click
-          </h3>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Reserve your spot as a volunteer or publish a new community event.
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-            03. Track Activity
-          </p>
-          <h3 className="mt-1 text-base font-semibold text-slate-900">
-            Manage your commitments
-          </h3>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Keep track of joined events and update or remove events you created.
-          </p>
-        </div>
-      </section>
-    </div>
-  );
+    );
 }

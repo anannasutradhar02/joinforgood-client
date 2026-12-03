@@ -1,32 +1,21 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
 import "./globals.css";
-import Navbar from "@/app/components/Navbar" ;
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata = {
-  title: "JoinForGood | Community Volunteering & Events",
-  description:
-    "Discover, create, and join local cleanup, plantation, and community service events.",
+    title: "JoinForGood — Community Action & Volunteer Platform",
+    description:
+        "Discover local drives, volunteer with one click, and organize community impact events.",
 };
 
 export default function RootLayout({ children }) {
-  return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-slate-50 text-slate-900 antialiased`}
-      >
-        <Navbar />
-        <main>{children}</main>
-      </body>
-    </html>
-  );
+    return (
+        <html lang="en">
+            <body className="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+                <Navbar />
+                <main className="flex-1">{children}</main>
+                <Footer />
+            </body>
+        </html>
+    );
 }
