@@ -19,6 +19,28 @@ const EVENT_TYPES = [
     "Education",
 ];
 
+function getTomorrowDateString() {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const offsetMs = tomorrow.getTimezoneOffset() * 60 * 1000;
+    return new Date(tomorrow.getTime() - offsetMs).toISOString().split("T")[0];
+}
+
+function getTodayDateString() {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60 * 1000;
+    return new Date(now.getTime() - offsetMs).toISOString().split("T")[0];
+}
+
+function isValidHttpUrl(value) {
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
 function CreateEventForm() {
     const router = useRouter();
 
@@ -37,20 +59,71 @@ function CreateEventForm() {
         setPreviewError(false);
     };
 
+    const showValidationError = async (titleText, msg) => {
+        setError(msg);
+        await Swal.fire({
+            icon: "error",
+            title: titleText,
+            text: msg,
+            confirmButtonColor: "#059669",
+        });
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
 
-        const today = new Date().toISOString().split("T")[0];
-        if (!eventDate || eventDate < today) {
-            const msg = "Event date must be today or a future date.";
-            setError(msg);
-            Swal.fire({
-                icon: "error",
-                title: "Invalid Date",
-                text: msg,
-                confirmButtonColor: "#059669",
-            });
+        const trimmedTitle = title.trim();
+        const trimmedDescription = description.trim();
+        const trimmedLocation = location.trim();
+        const trimmedThumbnail = thumbnail.trim();
+        const today = getTodayDateString();
+
+        if (!trimmedTitle || trimmedTitle.length < 3) {
+            await showValidationError(
+                "Invalid Title",
+                "Please enter an event title of at least 3 characters."
+            );
+            return;
+        }
+
+        if (!eventType) {
+            await showValidationError(
+                "Missing Event Type",
+                "Please select an event type."
+            );
+            return;
+        }
+
+        if (!eventDate || eventDate <= today) {
+            await showValidationError(
+                "Invalid Date",
+                "Event date must be in the future. Past or today's dates are not allowed."
+            );
+            return;
+        }
+
+        if (!trimmedLocation || trimmedLocation.length < 3) {
+            await showValidationError(
+                "Missing Location",
+                "Please enter a valid event location."
+            );
+            return;
+        }
+
+        if (!trimmedThumbnail || !isValidHttpUrl(trimmedThumbnail)) {
+            await showValidationError(
+                "Invalid Thumbnail URL",
+                "Please enter a valid http:// or https:// image URL."
+            );
+            return;
+        }
+
+        if (!trimmedDescription || trimmedDescription.length < 10) {
+            await showValidationError(
+                "Description Too Short",
+                "Please enter a description of at least 10 characters."
+            );
             return;
         }
 
@@ -83,12 +156,12 @@ function CreateEventForm() {
             }
 
             const payload = {
-                title: title.trim(),
+                title: trimmedTitle,
                 eventType,
-                description: description.trim(),
-                location: location.trim(),
+                description: trimmedDescription,
+                location: trimmedLocation,
                 eventDate,
-                thumbnail: thumbnail.trim(),
+                thumbnail: trimmedThumbnail,
                 creatorEmail: userEmail,
                 organizerEmail: userEmail,
                 organizerName: userName,
@@ -120,9 +193,10 @@ function CreateEventForm() {
             router.push("/Events");
             router.refresh();
         } catch (err) {
-            const message = err.message || "Something went wrong while creating event.";
+            const message =
+                err?.message || "Something went wrong while creating event.";
             setError(message);
-            Swal.fire({
+            await Swal.fire({
                 icon: "error",
                 title: "Creation Failed",
                 text: message,
@@ -137,17 +211,19 @@ function CreateEventForm() {
 
     return (
         <div className="mx-auto max-w-3xl px-4 py-10">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
                 <div className="mb-6">
-                    <h1 className="text-2xl font-bold text-slate-900">Create Event</h1>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                        Create Event
+                    </h1>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                         Organize a social service event and invite volunteers to join.
                     </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>
-                        <label className="block text-sm font-semibold text-slate-800">
+                        <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                             Event Title *
                         </label>
                         <input
@@ -156,19 +232,19 @@ function CreateEventForm() {
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder="e.g., Neighborhood Park Cleanup Drive"
-                            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                         />
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
                         <div>
-                            <label className="block text-sm font-semibold text-slate-800">
+                            <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                                 Event Type *
                             </label>
                             <select
                                 value={eventType}
                                 onChange={(e) => setEventType(e.target.value)}
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             >
                                 {EVENT_TYPES.map((type) => (
                                     <option key={type} value={type}>
@@ -179,22 +255,23 @@ function CreateEventForm() {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-semibold text-slate-800">
-                                Event Date *
+                            <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                Event Date (Future Only) *
                             </label>
                             <input
                                 type="date"
                                 required
+                                min={getTomorrowDateString()}
                                 value={eventDate}
                                 onChange={(e) => setEventDate(e.target.value)}
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
                         <div>
-                            <label className="block text-sm font-semibold text-slate-800">
+                            <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                                 Location *
                             </label>
                             <input
@@ -203,12 +280,12 @@ function CreateEventForm() {
                                 value={location}
                                 onChange={(e) => setLocation(e.target.value)}
                                 placeholder="e.g., Uttara Sector 7, Dhaka"
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-sm font-semibold text-slate-800">
+                            <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                                 Thumbnail Image URL *
                             </label>
                             <input
@@ -217,14 +294,14 @@ function CreateEventForm() {
                                 value={thumbnail}
                                 onChange={handleThumbnailChange}
                                 placeholder="https://example.com/event-image.jpg"
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
                     </div>
 
                     {trimmedThumb && (
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                            <p className="mb-2 text-xs font-semibold text-slate-600">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                            <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
                                 Thumbnail Preview
                             </p>
                             {!previewError ? (
@@ -235,7 +312,7 @@ function CreateEventForm() {
                                     className="h-44 w-full rounded-lg object-cover"
                                 />
                             ) : (
-                                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                                     Could not load image preview. Please check if the URL is direct and public.
                                 </p>
                             )}
@@ -243,7 +320,7 @@ function CreateEventForm() {
                     )}
 
                     <div>
-                        <label className="block text-sm font-semibold text-slate-800">
+                        <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                             Description *
                         </label>
                         <textarea
@@ -252,12 +329,12 @@ function CreateEventForm() {
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             placeholder="Write details about goals, schedule, and what volunteers should bring..."
-                            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                         />
                     </div>
 
                     {error && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+                        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
                             {error}
                         </div>
                     )}
@@ -266,7 +343,7 @@ function CreateEventForm() {
                         <button
                             type="button"
                             onClick={() => router.back()}
-                            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                             Cancel
                         </button>

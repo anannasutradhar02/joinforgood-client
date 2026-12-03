@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const API_BASE_URL =
@@ -36,14 +36,41 @@ function getEventImage(event) {
     return cleaned || FALLBACK_IMAGE;
 }
 
+function getEventTimestamp(event) {
+    const raw = event?.eventDate || event?.date;
+    if (!raw) return null;
+
+    const str = String(raw).trim();
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    if (dateOnlyMatch) {
+        const year = Number(dateOnlyMatch[1]);
+        const month = Number(dateOnlyMatch[2]) - 1;
+        const day = Number(dateOnlyMatch[3]);
+        return new Date(year, month, day, 23, 59, 59, 999).getTime();
+    }
+
+    const parsed = new Date(str).getTime();
+    return Number.isNaN(parsed) ? null : parsed;
+}
+
+function isUpcomingEvent(event) {
+    const eventTime = getEventTimestamp(event);
+    if (eventTime === null) return false;
+
+    const nowStartOfDay = new Date();
+    nowStartOfDay.setHours(0, 0, 0, 0);
+
+    return eventTime >= nowStartOfDay.getTime();
+}
+
 function EventCard({ event }) {
     const [imgSrc, setImgSrc] = useState(() => getEventImage(event));
 
     return (
-        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1.5 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/10">
+        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1.5 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/10 dark:border-slate-800 dark:bg-slate-900">
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
 
-            <div className="relative h-48 w-full overflow-hidden bg-slate-100">
+            <div className="relative h-48 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <img
                     src={imgSrc}
                     alt={event?.title || "Community event"}
@@ -56,31 +83,31 @@ function EventCard({ event }) {
                 </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+            <div className="flex flex-1 flex-col justify-between space-y-4 p-5">
                 <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80">
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80 dark:text-emerald-300/90">
                         <span>{event?.eventDate || event?.date || "Upcoming"}</span>
-                        <span className="max-w-[140px] truncate text-slate-500">
+                        <span className="max-w-[140px] truncate text-slate-500 dark:text-slate-400">
                             {event?.location || "Local Area"}
                         </span>
                     </div>
 
-                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900 transition group-hover:text-emerald-700">
+                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900 transition group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-300">
                         {event?.title}
                     </h2>
 
-                    <p className="line-clamp-2 text-sm leading-relaxed text-slate-600">
+                    <p className="line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                         {event?.description ||
                             "Join this community initiative and make an impact."}
                     </p>
                 </div>
 
-                <div className="border-t border-slate-100 pt-4">
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                     <Link
                         href={`/Events/${event?._id}`}
                         className="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:from-emerald-700 hover:to-cyan-700"
                     >
-                        View Details & Join →
+                        View Details &amp; Join →
                     </Link>
                 </div>
             </div>
@@ -99,6 +126,13 @@ function EventsListContent() {
     );
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        const paramType = searchParams.get("type");
+        if (paramType && EVENT_TYPES.includes(paramType)) {
+            setSelectedType(paramType);
+        }
+    }, [searchParams]);
 
     useEffect(() => {
         let active = true;
@@ -146,6 +180,16 @@ function EventsListContent() {
         };
     }, [search, selectedType]);
 
+    const upcomingEvents = useMemo(() => {
+        return events
+            .filter(isUpcomingEvent)
+            .sort(
+                (a, b) =>
+                    (getEventTimestamp(a) ?? Number.MAX_SAFE_INTEGER) -
+                    (getEventTimestamp(b) ?? Number.MAX_SAFE_INTEGER)
+            );
+    }, [events]);
+
     return (
         <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
             {/* Decorative Image + Gradient Banner */}
@@ -183,13 +227,13 @@ function EventsListContent() {
             </section>
 
             {/* Decorative Search & Filter Bar */}
-            <section className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/40 p-4 shadow-sm sm:p-5 space-y-4">
+            <section className="space-y-4 rounded-2xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/40 p-4 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 sm:p-5">
                 <input
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search events by title..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
 
                 <div className="flex flex-wrap gap-2">
@@ -202,7 +246,7 @@ function EventsListContent() {
                                 onClick={() => setSelectedType(type)}
                                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${active
                                         ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
-                                        : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                                        : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                                     }`}
                             >
                                 {type}
@@ -213,25 +257,25 @@ function EventsListContent() {
             </section>
 
             {loading ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600">
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                     Loading upcoming events...
                 </div>
             ) : error ? (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
                     {error}
                 </div>
-            ) : events.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center space-y-2">
-                    <p className="text-base font-bold text-slate-800">
-                        No matching events found
+            ) : upcomingEvents.length === 0 ? (
+                <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
+                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
+                        No upcoming events found
                     </p>
-                    <p className="text-sm text-slate-500">
-                        Try clearing your search or selecting another category.
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                        Past events are hidden automatically. Try another category or create a new event.
                     </p>
                 </div>
             ) : (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {events.map((event) => (
+                    {upcomingEvents.map((event) => (
                         <EventCard key={event._id} event={event} />
                     ))}
                 </div>
@@ -244,7 +288,7 @@ export default function EventsPage() {
     return (
         <Suspense
             fallback={
-                <div className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-600">
+                <div className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-600 dark:text-slate-400">
                     Loading events...
                 </div>
             }

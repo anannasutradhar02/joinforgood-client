@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import ProtectedRoute from "../components/ProtectedRoute";
 import { authClient } from "@/lib/auth-client";
@@ -21,9 +21,52 @@ function getEventImage(event) {
         event?.photo ||
         event?.photoUrl ||
         event?.banner ||
+        event?.event?.thumbnail ||
+        event?.event?.imageUrl ||
         "";
     const cleaned = typeof raw === "string" ? raw.trim() : "";
     return cleaned || FALLBACK_IMAGE;
+}
+
+function getEventTimestamp(item) {
+    const raw =
+        item?.eventDate ||
+        item?.date ||
+        item?.event?.eventDate ||
+        item?.event?.date ||
+        "";
+    if (!raw) return Number.MAX_SAFE_INTEGER;
+
+    const str = String(raw).trim();
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    if (dateOnlyMatch) {
+        const year = Number(dateOnlyMatch[1]);
+        const month = Number(dateOnlyMatch[2]) - 1;
+        const day = Number(dateOnlyMatch[3]);
+        return new Date(year, month, day).getTime();
+    }
+
+    const parsed = new Date(str).getTime();
+    return Number.isNaN(parsed) ? Number.MAX_SAFE_INTEGER : parsed;
+}
+
+function formatEventDate(item) {
+    const raw =
+        item?.eventDate ||
+        item?.date ||
+        item?.event?.eventDate ||
+        item?.event?.date ||
+        "";
+    if (!raw) return "Upcoming";
+
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return String(raw);
+
+    return parsed.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
 }
 
 async function resolveAuthToken() {
@@ -75,45 +118,45 @@ async function resolveAuthToken() {
 function JoinedEventCard({ item, onLeave, leavingId }) {
     const [imgSrc, setImgSrc] = useState(() => getEventImage(item));
     const itemId = item?._id;
-    const detailsId = item?.eventId || item?._id;
+    const detailsId = item?.eventId || item?.event?._id || item?._id;
     const isLeaving = leavingId === itemId;
 
     return (
-        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg">
+        <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
 
-            <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+            <div className="relative h-44 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <img
                     src={imgSrc}
-                    alt={item?.title || "Joined event"}
+                    alt={item?.title || item?.event?.title || "Joined event"}
                     onError={() => setImgSrc(FALLBACK_IMAGE)}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
                 <span className="absolute left-3 top-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-bold text-white">
-                    {item?.eventType || item?.category || "Joined"}
+                    {item?.eventType || item?.category || item?.event?.eventType || "Joined"}
                 </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+            <div className="flex flex-1 flex-col justify-between space-y-4 p-5">
                 <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80">
-                        <span>{item?.eventDate || item?.date || "Upcoming"}</span>
-                        <span className="max-w-[140px] truncate text-slate-500">
-                            {item?.location || "Local Area"}
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700/80 dark:text-emerald-300/90">
+                        <span>{formatEventDate(item)}</span>
+                        <span className="max-w-[140px] truncate text-slate-500 dark:text-slate-400">
+                            {item?.location || item?.event?.location || "Local Area"}
                         </span>
                     </div>
 
-                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900">
-                        {item?.title || "Community Event"}
+                    <h2 className="line-clamp-1 text-lg font-bold text-slate-900 dark:text-white">
+                        {item?.title || item?.event?.title || "Community Event"}
                     </h2>
 
-                    <p className="text-xs font-medium text-emerald-700">
+                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                         Volunteer participation confirmed
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2.5 border-t border-slate-100 pt-4">
+                <div className="flex items-center gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
                     <Link
                         href={`/Events/${detailsId}`}
                         className="flex-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-center text-xs font-bold text-white transition hover:from-emerald-700 hover:to-teal-700"
@@ -124,7 +167,7 @@ function JoinedEventCard({ item, onLeave, leavingId }) {
                         type="button"
                         disabled={isLeaving}
                         onClick={() => onLeave(itemId)}
-                        className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-600 hover:text-white disabled:opacity-60"
+                        className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-600 hover:text-white disabled:opacity-60 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-600 dark:hover:text-white"
                     >
                         {isLeaving ? "Leaving..." : "Leave"}
                     </button>
@@ -140,6 +183,7 @@ function JoinedEventsContent() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [leavingId, setLeavingId] = useState("");
+    const [sortOrder, setSortOrder] = useState("asc");
 
     useEffect(() => {
         let active = true;
@@ -197,6 +241,14 @@ function JoinedEventsContent() {
         };
     }, []);
 
+    const sortedJoinedEvents = useMemo(() => {
+        return [...joinedEvents].sort((a, b) => {
+            const timeA = getEventTimestamp(a);
+            const timeB = getEventTimestamp(b);
+            return sortOrder === "asc" ? timeA - timeB : timeB - timeA;
+        });
+    }, [joinedEvents, sortOrder]);
+
     async function handleLeaveEvent(joinedId) {
         if (!joinedId) return;
 
@@ -229,7 +281,7 @@ function JoinedEventsContent() {
                 setJoinedEvents((prev) =>
                     prev.filter((item) => item._id !== joinedId)
                 );
-                Swal.fire({
+                await Swal.fire({
                     icon: "info",
                     title: "Removed",
                     text: "Removed from your joined list.",
@@ -246,7 +298,7 @@ function JoinedEventsContent() {
 
             setJoinedEvents((prev) => prev.filter((item) => item._id !== joinedId));
 
-            Swal.fire({
+            await Swal.fire({
                 icon: "success",
                 title: "Left Event",
                 text: "You have left this event.",
@@ -254,7 +306,7 @@ function JoinedEventsContent() {
                 showConfirmButton: false,
             });
         } catch (err) {
-            Swal.fire({
+            await Swal.fire({
                 icon: "error",
                 title: "Action Failed",
                 text: err?.message || "Unable to leave the event.",
@@ -278,34 +330,46 @@ function JoinedEventsContent() {
                         </h1>
                         <p className="text-sm text-emerald-100/85">
                             {userEmail
-                                ? `Events joined by ${userEmail}`
-                                : "Events you have volunteered for"}
+                                ? `Events joined by ${userEmail} (sorted by event date)`
+                                : "Events you have volunteered for, sorted by event date"}
                         </p>
                     </div>
 
-                    <Link
-                        href="/Events"
-                        className="inline-flex w-fit items-center rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition hover:brightness-105"
-                    >
-                        Explore More Events
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <select
+                            aria-label="Sort joined events by event date"
+                            value={sortOrder}
+                            onChange={(e) => setSortOrder(e.target.value)}
+                            className="rounded-xl border border-emerald-300/30 bg-slate-900/80 px-3.5 py-2.5 text-xs font-bold text-emerald-100 outline-none focus:border-emerald-300"
+                        >
+                            <option value="asc">Date: Earliest First</option>
+                            <option value="desc">Date: Latest First</option>
+                        </select>
+
+                        <Link
+                            href="/Events"
+                            className="inline-flex w-fit items-center rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition hover:brightness-105"
+                        >
+                            Explore More Events
+                        </Link>
+                    </div>
                 </div>
             </section>
 
             {loading ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600">
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                     Loading your joined events...
                 </div>
             ) : error ? (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
                     {error}
                 </div>
-            ) : joinedEvents.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center space-y-3">
-                    <p className="text-base font-bold text-slate-800">
+            ) : sortedJoinedEvents.length === 0 ? (
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
+                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
                         You have not joined any events yet
                     </p>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
                         Browse upcoming community drives and click Join Event to participate.
                     </p>
                     <Link
@@ -317,7 +381,7 @@ function JoinedEventsContent() {
                 </div>
             ) : (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {joinedEvents.map((item) => (
+                    {sortedJoinedEvents.map((item) => (
                         <JoinedEventCard
                             key={item._id}
                             item={item}
