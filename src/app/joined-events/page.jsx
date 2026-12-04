@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import ProtectedRoute from "../components/ProtectedRoute";
 import { authClient } from "@/lib/auth-client";
 import { syncBackendJwt } from "@/lib/jwtSync";
 
+// Backend port 5000 fallback (uses NEXT_PUBLIC_API_URL when set)
 const API_BASE_URL =
     process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const FALLBACK_IMAGE =
     "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1200&q=80";
+
+function getJoinedItemId(item) {
+    return String(item?._id || item?.id || item?.eventId || "");
+}
 
 function getEventImage(event) {
     const raw =
@@ -59,8 +64,17 @@ function formatEventDate(item) {
         "";
     if (!raw) return "Upcoming";
 
-    const parsed = new Date(raw);
-    if (Number.isNaN(parsed.getTime())) return String(raw);
+    const str = String(raw).trim();
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    const parsed = dateOnlyMatch
+        ? new Date(
+            Number(dateOnlyMatch[1]),
+            Number(dateOnlyMatch[2]) - 1,
+            Number(dateOnlyMatch[3])
+        )
+        : new Date(str);
+
+    if (Number.isNaN(parsed.getTime())) return str;
 
     return parsed.toLocaleDateString("en-US", {
         year: "numeric",
@@ -117,9 +131,9 @@ async function resolveAuthToken() {
 
 function JoinedEventCard({ item, onLeave, leavingId }) {
     const [imgSrc, setImgSrc] = useState(() => getEventImage(item));
-    const itemId = item?._id;
-    const detailsId = item?.eventId || item?.event?._id || item?._id;
-    const isLeaving = leavingId === itemId;
+    const itemId = getJoinedItemId(item);
+    const detailsId = item?.eventId || item?.event?._id || itemId;
+    const isLeaving = String(leavingId) === itemId;
 
     return (
         <article className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/90 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
@@ -166,7 +180,7 @@ function JoinedEventCard({ item, onLeave, leavingId }) {
                     <button
                         type="button"
                         disabled={isLeaving}
-                        onClick={() => onLeave(itemId)}
+                        onClick={() => onLeave(item)}
                         className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-600 hover:text-white disabled:opacity-60 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-600 dark:hover:text-white"
                     >
                         {isLeaving ? "Leaving..." : "Leave"}
@@ -185,61 +199,51 @@ function JoinedEventsContent() {
     const [leavingId, setLeavingId] = useState("");
     const [sortOrder, setSortOrder] = useState("asc");
 
-    useEffect(() => {
-        let active = true;
+    const fetchJoinedList = useCallback(async (showSpinner = false) => {
+        if (showSpinner) setLoading(true);
+        setError("");
 
-        async function loadJoinedEvents() {
-            setLoading(true);
-            setError("");
-
-            try {
-                const { token, user } = await resolveAuthToken();
-                if (active && user?.email) {
-                    setUserEmail(user.email);
-                }
-
-                if (!token) {
-                    throw new Error("Please sign in again to view your joined events.");
-                }
-
-                const res = await fetch(`${API_BASE_URL}/joined-events`, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
-
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    throw new Error(data?.message || "Failed to load joined events.");
-                }
-
-                const list = Array.isArray(data)
-                    ? data
-                    : Array.isArray(data?.joinedEvents)
-                        ? data.joinedEvents
-                        : Array.isArray(data?.events)
-                            ? data.events
-                            : [];
-
-                if (active) {
-                    setJoinedEvents(list);
-                }
-            } catch (err) {
-                if (active) {
-                    setError(err?.message || "Unable to fetch joined events.");
-                }
-            } finally {
-                if (active) {
-                    setLoading(false);
-                }
+        try {
+            const { token, user } = await resolveAuthToken();
+            if (user?.email) {
+                setUserEmail(user.email);
             }
-        }
 
-        loadJoinedEvents();
-        return () => {
-            active = false;
-        };
+            if (!token) {
+                throw new Error("Please sign in again to view your joined events.");
+            }
+
+            const res = await fetch(`${API_BASE_URL}/joined-events?t=${Date.now()}`, {
+                cache: "no-store",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data?.message || "Failed to load joined events.");
+            }
+
+            const list = Array.isArray(data)
+                ? data
+                : Array.isArray(data?.joinedEvents)
+                    ? data.joinedEvents
+                    : Array.isArray(data?.events)
+                        ? data.events
+                        : [];
+
+            setJoinedEvents(list);
+        } catch (err) {
+            setError(err?.message || "Unable to fetch joined events.");
+        } finally {
+            if (showSpinner) setLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        fetchJoinedList(true);
+    }, [fetchJoinedList]);
 
     const sortedJoinedEvents = useMemo(() => {
         return [...joinedEvents].sort((a, b) => {
@@ -249,8 +253,25 @@ function JoinedEventsContent() {
         });
     }, [joinedEvents, sortOrder]);
 
-    async function handleLeaveEvent(joinedId) {
-        if (!joinedId) return;
+    const removeItemFromList = (targetItem) => {
+        const targetId = getJoinedItemId(targetItem);
+        const targetEventId = String(targetItem?.eventId || targetItem?.event?._id || "");
+
+        setJoinedEvents((prev) =>
+            prev.filter((row, idx) => {
+                if (row === targetItem) return false;
+                const rowId = getJoinedItemId(row);
+                const rowEventId = String(row?.eventId || row?.event?._id || "");
+                if (targetId && rowId && rowId === targetId) return false;
+                if (targetEventId && rowEventId && rowEventId === targetEventId) return false;
+                return idx >= 0;
+            })
+        );
+    };
+
+    async function handleLeaveEvent(item) {
+        const targetId = getJoinedItemId(item);
+        if (!targetId) return;
 
         const confirmResult = await Swal.fire({
             icon: "question",
@@ -263,14 +284,14 @@ function JoinedEventsContent() {
 
         if (!confirmResult.isConfirmed) return;
 
-        setLeavingId(joinedId);
+        setLeavingId(targetId);
         try {
             const { token } = await resolveAuthToken();
             if (!token) {
                 throw new Error("Authentication token missing. Please log in again.");
             }
 
-            const res = await fetch(`${API_BASE_URL}/joined-events/${joinedId}`, {
+            const res = await fetch(`${API_BASE_URL}/joined-events/${targetId}`, {
                 method: "DELETE",
                 headers: {
                     Authorization: `Bearer ${token}`,
@@ -278,9 +299,8 @@ function JoinedEventsContent() {
             });
 
             if (res.status === 404) {
-                setJoinedEvents((prev) =>
-                    prev.filter((item) => item._id !== joinedId)
-                );
+                removeItemFromList(item);
+                await fetchJoinedList(false);
                 await Swal.fire({
                     icon: "info",
                     title: "Removed",
@@ -296,7 +316,8 @@ function JoinedEventsContent() {
                 throw new Error(data?.message || "Could not leave the event.");
             }
 
-            setJoinedEvents((prev) => prev.filter((item) => item._id !== joinedId));
+            removeItemFromList(item);
+            await fetchJoinedList(false);
 
             await Swal.fire({
                 icon: "success",
@@ -381,11 +402,11 @@ function JoinedEventsContent() {
                 </div>
             ) : (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {sortedJoinedEvents.map((item) => (
+                    {sortedJoinedEvents.map((item, index) => (
                         <JoinedEventCard
-                            key={item._id}
+                            key={getJoinedItemId(item) || `joined-${index}`}
                             item={item}
-                            onLeave={handleLeaveEvent}
+                            onLeave={() => handleLeaveEvent(item)}
                             leavingId={leavingId}
                         />
                     ))}

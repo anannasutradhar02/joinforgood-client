@@ -61,6 +61,51 @@ const CATEGORIES = [
     "Education",
 ];
 
+const GALLERY_ITEMS = [
+    {
+        title: "Neighborhood Street Cleanup",
+        location: "Mirpur, Dhaka",
+        tag: "Cleanup",
+        image:
+            "https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=1000&q=80",
+    },
+    {
+        title: "Urban Tree Plantation Drive",
+        location: "Dhanmondi Lake, Dhaka",
+        tag: "Plantation",
+        image:
+            "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1000&q=80",
+    },
+    {
+        title: "Winter Blanket & Warmth Relief",
+        location: "Mohammadpur, Dhaka",
+        tag: "Donation",
+        image:
+            "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1000&q=80",
+    },
+    {
+        title: "Community Food Pack Distribution",
+        location: "Uttara, Dhaka",
+        tag: "Donation",
+        image:
+            "https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=1000&q=80",
+    },
+    {
+        title: "Youth Volunteer Orientation",
+        location: "Banani, Dhaka",
+        tag: "Awareness",
+        image:
+            "https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1000&q=80",
+    },
+    {
+        title: "Local Learning & Book Circle",
+        location: "Shyamoli, Dhaka",
+        tag: "Education",
+        image:
+            "https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&w=1000&q=80",
+    },
+];
+
 function getEventImage(event) {
     const raw =
         event?.thumbnail ||
@@ -129,6 +174,8 @@ function HomeEventCard({ event }) {
 export default function HomePage() {
     const [upcomingEvents, setUpcomingEvents] = useState([]);
     const [loadingEvents, setLoadingEvents] = useState(true);
+    const [newsletterEmail, setNewsletterEmail] = useState("");
+    const [subscribed, setSubscribed] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -163,6 +210,13 @@ export default function HomePage() {
             active = false;
         };
     }, []);
+
+    function handleNewsletterSubmit(e) {
+        e.preventDefault();
+        if (!newsletterEmail.trim()) return;
+        setSubscribed(true);
+        setNewsletterEmail("");
+    }
 
     return (
         <div className="relative overflow-x-clip">
@@ -423,6 +477,48 @@ export default function HomePage() {
                     </div>
                 </section>
 
+                {/* Static Gallery Section */}
+                <section className="space-y-6">
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                        <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+                                Moments in Action
+                            </span>
+                            <h2 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+                                Community Service Gallery
+                            </h2>
+                        </div>
+                        <p className="text-sm text-slate-600">
+                            Snapshots from local cleanups, tree plantations, and relief drives.
+                        </p>
+                    </div>
+
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        {GALLERY_ITEMS.map((item) => (
+                            <div
+                                key={item.title}
+                                className="group relative h-60 overflow-hidden rounded-2xl border border-emerald-100 bg-slate-900 shadow-sm"
+                            >
+                                <img
+                                    src={item.image}
+                                    alt={item.title}
+                                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/20 to-transparent" />
+                                <span className="absolute left-3.5 top-3.5 rounded-full bg-emerald-600/90 px-3 py-1 text-xs font-bold text-white">
+                                    {item.tag}
+                                </span>
+                                <div className="absolute bottom-3.5 left-3.5 right-3.5 text-white">
+                                    <h3 className="text-base font-bold">{item.title}</h3>
+                                    <p className="text-xs text-emerald-100/85">
+                                        {item.location}
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
                 {/* Banner Section */}
                 <section className="relative overflow-hidden rounded-3xl border border-emerald-300/30 bg-slate-950 px-6 py-12 text-white shadow-xl sm:px-10">
                     <img
@@ -460,6 +556,48 @@ export default function HomePage() {
                             </Link>
                         </div>
                     </div>
+                </section>
+
+                {/* Newsletter Section */}
+                <section className="rounded-3xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50 via-white to-teal-50 px-6 py-10 shadow-sm sm:px-10">
+                    <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+                        <div className="max-w-lg space-y-1.5">
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                                Stay Updated
+                            </span>
+                            <h2 className="text-2xl font-extrabold text-slate-900">
+                                Subscribe to Community Updates
+                            </h2>
+                            <p className="text-sm text-slate-600">
+                                Get weekly updates on upcoming cleanups, relief drives, and
+                                volunteer opportunities near you.
+                            </p>
+                        </div>
+
+                        <form
+                            onSubmit={handleNewsletterSubmit}
+                            className="flex w-full max-w-md flex-col gap-2.5 sm:flex-row"
+                        >
+                            <input
+                                type="email"
+                                value={newsletterEmail}
+                                onChange={(e) => setNewsletterEmail(e.target.value)}
+                                placeholder="Enter your email address"
+                                className="flex-1 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            />
+                            <button
+                                type="submit"
+                                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700"
+                            >
+                                Subscribe
+                            </button>
+                        </form>
+                    </div>
+                    {subscribed && (
+                        <p className="mt-3 text-xs font-semibold text-emerald-700">
+                            Thanks for subscribing to JoinForGood community updates.
+                        </p>
+                    )}
                 </section>
             </div>
         </div>

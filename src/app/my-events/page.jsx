@@ -35,6 +35,20 @@ function getTomorrowDateString() {
     return new Date(tomorrow.getTime() - offsetMs).toISOString().split("T")[0];
 }
 
+function isFutureEventDate(dateStr) {
+    if (!dateStr) return false;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr).trim());
+    const targetTime = match
+        ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 0, 0, 0, 0).getTime()
+        : new Date(dateStr).setHours(0, 0, 0, 0);
+
+    if (Number.isNaN(targetTime)) return false;
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    return targetTime > todayStart.getTime();
+}
+
 function isValidHttpUrl(value) {
     try {
         const parsed = new URL(value);
@@ -206,7 +220,6 @@ function EditEventModal({ event, onClose, onSaved }) {
         const trimmedLocation = location.trim();
         const trimmedThumb = thumbnail.trim();
         const trimmedDescription = description.trim();
-        const today = getTodayDateString();
 
         if (!trimmedTitle || trimmedTitle.length < 3) {
             await showValidationAlert(
@@ -224,7 +237,7 @@ function EditEventModal({ event, onClose, onSaved }) {
             return;
         }
 
-        if (!eventDate || eventDate <= today) {
+        if (!isFutureEventDate(eventDate)) {
             await showValidationAlert(
                 "Invalid Date",
                 "Event date must be in the future. Past or today's dates are not allowed."
